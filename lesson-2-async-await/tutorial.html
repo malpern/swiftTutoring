@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Async/Await in Swift | Tutorial</title>
+  <link rel="stylesheet" href="../shared/styles.css">
+  <style>
+    /* Lesson 2 specific hero */
+    .hero {
+      background: linear-gradient(135deg, #34D399 0%, #059669 50%, #047857 100%);
+      padding: 100px 0 80px;
+      text-align: center;
+      border-bottom: none;
+    }
+    .hero h1 { color: white; margin-bottom: 16px; }
+    .hero .subtitle { font-size: 24px; color: rgba(255,255,255,0.9); font-weight: 400; margin-bottom: 32px; }
+    .hero-badge {
+      display: inline-block;
+      background: rgba(255,255,255,0.2);
+      color: white;
+      padding: 8px 16px;
+      border-radius: 20px;
+      font-size: 14px;
+      font-weight: 500;
+      backdrop-filter: blur(10px);
+    }
+    .step-number { background: #059669; }
+  </style>
+</head>
+<body>
+
+  <!-- Dark Mode Toggle -->
+  <button class="theme-toggle" aria-label="Toggle dark mode">
+    <span class="icon-sun">☀️</span>
+    <span class="icon-moon">🌙</span>
+  </button>
+
+  <!-- ===== BREADCRUMB ===== -->
+  <nav class="breadcrumb">
+    <div class="container">
+      <div class="breadcrumb-content">
+        <a href="../index.html">Lessons</a>
+        <span>/</span>
+        <span>2. Async/Await</span>
+      </div>
+    </div>
+  </nav>
+
+  <!-- ===== HERO ===== -->
+  <section class="hero">
+    <div class="container">
+      <span class="hero-badge">Lesson 2</span>
+      <h1>Async/Await in Swift</h1>
+      <p class="subtitle">Modern concurrency that reads like synchronous code</p>
+    </div>
+  </section>
+
+  <!-- ===== RECAP ===== -->
+  <section>
+    <div class="container">
+      <h2>What We Built in Lesson 1</h2>
+      <p class="lead">You created a weather app using completion handlers. It worked, but the code had some pain points.</p>
+
+      <h4 style="margin-top: 32px;">The Completion Handler Challenges</h4>
+      <ul>
+        <li><strong>Nested callbacks</strong> — Code flows inward, getting harder to read</li>
+        <li><strong>Manual thread dispatch</strong> — Forgetting <code>DispatchQueue.main.async</code> causes bugs</li>
+        <li><strong>Error handling split</strong> — Errors handled inside closures, separate from normal flow</li>
+        <li><strong>[weak self] everywhere</strong> — Easy to forget and cause retain cycles</li>
+      </ul>
+
+      <p>In this lesson, we'll refactor to async/await and see how Swift's modern concurrency solves these issues.</p>
+
+      <!-- Xcode Navigation -->
+      <div class="xcode-nav">
+        <h4>⌨️ Xcode Navigation</h4>
+        <p style="color: rgba(255,255,255,0.7); margin-bottom: 16px; font-size: 14px;">
+          The code has <code style="background: rgba(255,255,255,0.15); color: #50FA7B;">DOCS:</code> markers you can jump to directly:
+        </p>
+        <ul>
+          <li>
+            <span>Open any file quickly</span>
+            <span><kbd>⌘⇧O</kbd> → type filename</span>
+          </li>
+          <li>
+            <span>Jump to code section</span>
+            <span><kbd>⌃6</kbd> → choose <span class="nav-target">DOCS: topic</span></span>
+          </li>
+          <li>
+            <span>Next/previous method</span>
+            <span><kbd>⌃⌘↓</kbd> / <kbd>⌃⌘↑</kbd></span>
+          </li>
+          <li>
+            <span>Find all anchors</span>
+            <span><kbd>⌘F</kbd> → search <span class="nav-target">DOCS:</span></span>
+          </li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== STEP 1: The Transformation ===== -->
+  <section>
+    <div class="container">
+      <div class="step-header">
+        <span class="step-number">1</span>
+        <h2>The Service Transformation</h2>
+        <button class="section-copy-btn">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+          Copy text
+        </button>
+      </div>
+
+      <!-- Architecture Context -->
+      <div class="arch-context">
+        <span class="arch-context-label">You are here:</span>
+        <div class="arch-layers">
+          <span class="arch-layer view">View</span>
+          <span class="arch-arrow">→</span>
+          <span class="arch-layer viewmodel">ViewModel</span>
+          <span class="arch-arrow">→</span>
+          <span class="arch-layer service active">Service</span>
+          <span class="arch-arrow">→</span>
+          <span class="arch-layer api">API</span>
+        </div>
+      </div>
+
+      <p>Let's see the before and after of our <code>WeatherService</code>:</p>
+
+      <div class="comparison">
+        <div class="comparison-block before">
+          <div class="comparison-label">Before: Completion Handler</div>
+          <pre>func fetchWeather(
+    latitude: Double,
+    longitude: Double,
+    completion: @escaping (Result&lt;...&gt;) -> Void
+) {
+    guard let url = URL(string: urlString) else {
+        completion(.failure(.invalidURL))
+        return
+    }
+
+    let task = URLSession.shared.dataTask(with: url) {
+        data, response, error in
+        if let error = error {
+            completion(.failure(.networkError(error)))
+            return
+        }
+        // ... more nested code ...
+        completion(.success(decoded))
+    }
+    task.resume()
+}</pre>
+        </div>
+        <div class="comparison-block after">
+          <div class="comparison-label">After: Async/Await</div>
+          <pre>func fetchWeather(
+    latitude: Double,
+    longitude: Double
+) async throws -> WeatherResponse {
+
+    guard let url = URL(string: urlString) else {
+        throw WeatherError.invalidURL
+    }
+
+    let (data, response) = try await URLSession.shared.data(from: url)
+
+    guard let http = response as? HTTPURLResponse,
+          http.statusCode == 200 else {
+        throw WeatherError.invalidResponse
+    }
+
+    return try JSONDecoder().decode(WeatherResponse.self, from: data)
+}</pre>
+        </div>
+      </div>
+
+      <div class="callout callout-student">
+        <div class="callout-header">
+          <svg class="callout-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+          <span class="callout-title">Key Changes</span>
+        </div>
+        <p><strong>async</strong> — Marks the function as asynchronous (can suspend)<br>
+        <strong>throws</strong> — Errors are thrown, not passed to callbacks<br>
+        <strong>await</strong> — Suspends execution until the async operation completes<br>
+        <strong>Return value</strong> — The result is returned directly, not via callback</p>
+      </div>
+
+      <div class="code-block">
+        <div class="code-header">
+          <span class="code-filename">WeatherService.swift (Async Version)</span>
+          <a href="/open?lesson=2&file=WeatherService.swift&mark=DOCS: Async Signature" class="code-anchor">DOCS: Async Signature</a>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <div class="code-content">
+          <pre><span class="line"><span class="kw">import</span> <span class="type">Foundation</span></span>
+<span class="line"></span>
+<span class="line"><span class="kw">class</span> <span class="type">WeatherService</span> {</span>
+<span class="line"></span>
+<span class="line">    <span class="cm">// MARK: - DOCS: Error Types</span></span>
+<span class="line">    <span class="kw">enum</span> <span class="type">WeatherError</span>: <span class="type">Error</span> {</span>
+<span class="line">        <span class="kw">case</span> invalidURL</span>
+<span class="line">        <span class="kw">case</span> invalidResponse</span>
+<span class="line">        <span class="kw">case</span> decodingError(<span class="type">Error</span>)</span>
+<span class="line">    }</span>
+<span class="line"></span>
+<span class="line">    <span class="cm">// MARK: - DOCS: Async Signature</span></span>
+<span class="line">    <span class="cm">// async: Function can suspend (pause) without blocking</span></span>
+<span class="line">    <span class="cm">// throws: Errors propagate up naturally with try/catch</span></span>
+<span class="line">    <span class="kw">func</span> <span class="fn">fetchWeather</span>(latitude: <span class="type">Double</span>, longitude: <span class="type">Double</span>) <span class="kw">async throws</span> -> <span class="type">WeatherResponse</span> {</span>
+<span class="line"></span>
+<span class="line">        <span class="cm">// MARK: - DOCS: Build URL</span></span>
+<span class="line">        <span class="kw">let</span> urlString = <span class="str">"https://api.open-meteo.com/v1/forecast?latitude=</span>\(latitude)<span class="str">&longitude=</span>\(longitude)<span class="str">&current=temperature_2m,weather_code"</span></span>
+<span class="line"></span>
+<span class="line">        <span class="kw">guard let</span> url = <span class="type">URL</span>(string: urlString) <span class="kw">else</span> {</span>
+<span class="line">            <span class="kw">throw</span> <span class="type">WeatherError</span>.invalidURL</span>
+<span class="line">        }</span>
+<span class="line"></span>
+<span class="line">        <span class="cm">// MARK: - DOCS: Await Data</span></span>
+<span class="line">        <span class="cm">// This line SUSPENDS until the network responds</span></span>
+<span class="line">        <span class="cm">// The thread is freed to do other work while waiting</span></span>
+<span class="line">        <span class="kw">let</span> (data, response) = <span class="kw">try await</span> <span class="type">URLSession</span>.shared.<span class="fn">data</span>(from: url)</span>
+<span class="line"></span>
+<span class="line">        <span class="cm">// MARK: - DOCS: Validate Response</span></span>
+<span class="line">        <span class="kw">guard let</span> httpResponse = response <span class="kw">as?</span> <span class="type">HTTPURLResponse</span>,</span>
+<span class="line">              httpResponse.statusCode == <span class="num">200</span> <span class="kw">else</span> {</span>
+<span class="line">            <span class="kw">throw</span> <span class="type">WeatherError</span>.invalidResponse</span>
+<span class="line">        }</span>
+<span class="line"></span>
+<span class="line">        <span class="cm">// MARK: - DOCS: Decode JSON</span></span>
+<span class="line">        <span class="kw">return try</span> <span class="type">JSONDecoder</span>().<span class="fn">decode</span>(<span class="type">WeatherResponse</span>.<span class="kw">self</span>, from: data)</span>
+<span class="line">    }</span>
+<span class="line">}</span></pre>
+        </div>
+      </div>
+
+      <details class="callout callout-instructor">
+        <summary>
+          <svg class="callout-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M5 13.18v4L12 21l7-3.82v-4L12 17l-7-3.82zM12 3L1 9l11 6 9-4.91V17h2V9L12 3z"/></svg>
+          <span class="callout-title">Instructor Note</span>
+          <svg class="expand-icon" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
+        </summary>
+        <div class="callout-content">
+          <p><strong>Key teaching point:</strong> The code reads top-to-bottom like synchronous code, but it's actually asynchronous. When <code>await</code> is reached, the function suspends and the thread is freed to do other work.</p>
+          <p><strong>Common question:</strong> "What happens at await?" — The function pauses, but doesn't block the thread. When the network responds, execution resumes from that point.</p>
+
+          <div class="going-deeper">
+            <h5>🔭 Going Deeper</h5>
+            <ul>
+              <li><strong>Continuations</strong> — Bridge callback-based APIs to async/await with <code>withCheckedContinuation</code></li>
+              <li><strong>async let</strong> — Run multiple async operations in parallel</li>
+              <li><strong>Task priorities</strong> — Control execution priority with <code>.userInitiated</code>, <code>.background</code>, etc.</li>
+            </ul>
+          </div>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <!-- ===== STEP 2: @MainActor ===== -->
+  <section>
+    <div class="container">
+      <div class="step-header">
+        <span class="step-number">2</span>
+        <h2>@MainActor — Automatic Main Thread</h2>
+        <button class="section-copy-btn">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+          Copy text
+        </button>
+      </div>
+
+      <!-- Architecture Context -->
+      <div class="arch-context">
+        <span class="arch-context-label">You are here:</span>
+        <div class="arch-layers">
+          <span class="arch-layer view">View</span>
+          <span class="arch-arrow">→</span>
+          <span class="arch-layer viewmodel active">ViewModel</span>
+          <span class="arch-arrow">→</span>
+          <span class="arch-layer service">Service</span>
+          <span class="arch-arrow">→</span>
+          <span class="arch-layer api">API</span>
+        </div>
+      </div>
+
+      <p>Remember <code>DispatchQueue.main.async</code>? With <code>@MainActor</code>, you don't need it anymore.</p>
+
+      <!-- Before/After Comparison -->
+      <div class="comparison">
+        <div class="comparison-block before">
+          <div class="comparison-label">Before: Manual Thread Management</div>
+          <pre>class WeatherViewModel: ObservableObject {
+    @Published var temperature: Double?
+
+    func fetchWeather() {
+        service.fetchWeather(...) { [weak self] result in
+            // Runs on background thread!
+            DispatchQueue.main.async {
+                // NOW we're on main thread
+                self?.isLoading = false
+                switch result {
+                case .success(let data):
+                    self?.temperature = data.temp
+                case .failure(let error):
+                    self?.errorMessage = error.message
+                }
+            }
+        }
+    }
+}</pre>
+        </div>
+        <div class="comparison-block after">
+          <div class="comparison-label">After: @MainActor</div>
+          <pre>@MainActor
+class WeatherViewModel: ObservableObject {
+    @Published var temperature: Double?
+
+    func fetchWeather() {
+        Task {
+            do {
+                let response = try await service.fetchWeather(...)
+                // Already on main thread — @MainActor guarantees it!
+                self.temperature = response.current.temperature2m
+            } catch {
+                self.errorMessage = "Failed"
+            }
+        }
+    }
+}</pre>
+        </div>
+      </div>
+
+      <div class="callout callout-student">
+        <div class="callout-header">
+          <svg class="callout-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+          <span class="callout-title">What is @MainActor?</span>
+        </div>
+        <p><code>@MainActor</code> is an attribute that guarantees all code in this class runs on the main thread. The compiler enforces this — you can't accidentally update UI from a background thread.</p>
+      </div>
+
+      <div class="code-block">
+        <div class="code-header">
+          <span class="code-filename">WeatherViewModel.swift (Async Version)</span>
+          <a href="/open?lesson=2&file=WeatherViewModel.swift&mark=DOCS: MainActor" class="code-anchor">DOCS: MainActor</a>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <div class="code-content">
+          <pre><span class="line"><span class="kw">import</span> <span class="type">Foundation</span></span>
+<span class="line"></span>
+<span class="line"><span class="cm">// MARK: - DOCS: MainActor</span></span>
+<span class="line"><span class="cm">// Guarantees ALL code in this class runs on the main thread</span></span>
+<span class="line"><span class="cm">// The compiler enforces this — no more runtime crashes</span></span>
+<span class="line"><span class="kw">@MainActor</span></span>
+<span class="line"><span class="kw">class</span> <span class="type">WeatherViewModel</span>: <span class="type">ObservableObject</span> {</span>
+<span class="line"></span>
+<span class="line">    <span class="cm">// MARK: - DOCS: Published Props</span></span>
+<span class="line">    <span class="kw">@Published var</span> temperature: <span class="type">Double</span>?</span>
+<span class="line">    <span class="kw">@Published var</span> condition: <span class="type">WeatherCondition</span>?</span>
+<span class="line">    <span class="kw">@Published var</span> isLoading = <span class="kw">false</span></span>
+<span class="line">    <span class="kw">@Published var</span> errorMessage: <span class="type">String</span>?</span>
+<span class="line"></span>
+<span class="line">    <span class="kw">private let</span> service = <span class="type">WeatherService</span>()</span>
+<span class="line"></span>
+<span class="line">    <span class="cm">// MARK: - DOCS: Fetch Method</span></span>
+<span class="line">    <span class="kw">func</span> <span class="fn">fetchWeather</span>() {</span>
+<span class="line">        <span class="kw">let</span> latitude = <span class="num">37.7749</span></span>
+<span class="line">        <span class="kw">let</span> longitude = <span class="num">-122.4194</span></span>
+<span class="line"></span>
+<span class="line">        isLoading = <span class="kw">true</span></span>
+<span class="line">        errorMessage = <span class="kw">nil</span></span>
+<span class="line"></span>
+<span class="line">        <span class="cm">// MARK: - DOCS: Task Bridge</span></span>
+<span class="line">        <span class="cm">// Task { } creates an async context from synchronous code</span></span>
+<span class="line">        <span class="type">Task</span> {</span>
+<span class="line">            <span class="cm">// MARK: - DOCS: Try Await</span></span>
+<span class="line">            <span class="kw">do</span> {</span>
+<span class="line">                <span class="kw">let</span> response = <span class="kw">try await</span> service.<span class="fn">fetchWeather</span>(latitude: latitude, longitude: longitude)</span>
+<span class="line"></span>
+<span class="line">                <span class="cm">// MARK: - DOCS: Auto Main Thread</span></span>
+<span class="line">                <span class="cm">// No DispatchQueue.main.async needed!</span></span>
+<span class="line">                <span class="cm">// @MainActor guarantees we're already on main thread</span></span>
+<span class="line">                <span class="kw">self</span>.temperature = response.current.temperature2m</span>
+<span class="line">                <span class="kw">self</span>.condition = <span class="type">WeatherCondition</span>(code: response.current.weatherCode)</span>
+<span class="line"></span>
+<span class="line">            } <span class="kw">catch</span> {</span>
+<span class="line">                <span class="kw">self</span>.errorMessage = <span class="str">"Failed to load weather"</span></span>
+<span class="line">            }</span>
+<span class="line"></span>
+<span class="line">            <span class="kw">self</span>.isLoading = <span class="kw">false</span></span>
+<span class="line">        }</span>
+<span class="line">    }</span>
+<span class="line">}</span></pre>
+        </div>
+      </div>
+
+      <details class="callout callout-instructor">
+        <summary>
+          <svg class="callout-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M5 13.18v4L12 21l7-3.82v-4L12 17l-7-3.82zM12 3L1 9l11 6 9-4.91V17h2V9L12 3z"/></svg>
+          <span class="callout-title">Instructor Note</span>
+          <svg class="expand-icon" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
+        </summary>
+        <div class="callout-content">
+          <p><strong>Demo:</strong> Try removing <code>@MainActor</code> and setting a breakpoint inside the Task. Show that <code>Thread.isMainThread</code> would be false without it.</p>
+          <p><strong>Why Task { }?</strong> — <code>fetchWeather()</code> is not an async function (SwiftUI calls it), so we need Task to create an async context. Inside the Task, we can use await.</p>
+          <p><strong>No [weak self]!</strong> — Task captures self strongly, but that's usually fine for ViewModels with ObservableObject. The Task completes and releases the reference.</p>
+
+          <div class="going-deeper">
+            <h5>🔭 Going Deeper</h5>
+            <ul>
+              <li><strong>Custom actors</strong> — Create your own actor types for thread-safe data access</li>
+              <li><strong>Actor isolation</strong> — Understanding how actors protect mutable state</li>
+              <li><strong>nonisolated</strong> — Opt specific methods out of actor isolation when safe</li>
+              <li><strong>Sendable</strong> — Protocol for types safe to pass across concurrency boundaries</li>
+            </ul>
+          </div>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <!-- ===== STEP 3: Task and .task ===== -->
+  <section>
+    <div class="container">
+      <div class="step-header">
+        <span class="step-number">3</span>
+        <h2>Task { } and the .task Modifier</h2>
+        <button class="section-copy-btn">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+          Copy text
+        </button>
+      </div>
+
+      <!-- Architecture Context -->
+      <div class="arch-context">
+        <span class="arch-context-label">You are here:</span>
+        <div class="arch-layers">
+          <span class="arch-layer view active">View</span>
+          <span class="arch-arrow">→</span>
+          <span class="arch-layer viewmodel">ViewModel</span>
+          <span class="arch-arrow">→</span>
+          <span class="arch-layer service">Service</span>
+          <span class="arch-arrow">→</span>
+          <span class="arch-layer api">API</span>
+        </div>
+      </div>
+
+      <p><code>Task { }</code> creates an asynchronous context from synchronous code. SwiftUI also provides the <code>.task</code> modifier.</p>
+
+      <!-- Before/After Comparison -->
+      <div class="comparison">
+        <div class="comparison-block before">
+          <div class="comparison-label">Before: .onAppear</div>
+          <pre>.onAppear {
+    viewModel.fetchWeather()
+}
+
+// Problems:
+// - Doesn't auto-cancel if view disappears
+// - No built-in async support</pre>
+        </div>
+        <div class="comparison-block after">
+          <div class="comparison-label">After: .task</div>
+          <pre>.task {
+    viewModel.fetchWeather()
+}
+
+// Benefits:
+// - Auto-cancels when view disappears
+// - Native async context
+// - Cleaner intent</pre>
+        </div>
+      </div>
+
+      <div class="callout callout-student">
+        <div class="callout-header">
+          <svg class="callout-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+          <span class="callout-title">When to Use What</span>
+        </div>
+        <p><strong>Task { }</strong> — Use inside functions when you need to call async code from a non-async context<br>
+        <strong>.task { }</strong> — Use in SwiftUI views to start async work when the view appears (replaces .onAppear for async work)</p>
+      </div>
+
+      <div class="code-block">
+        <div class="code-header">
+          <span class="code-filename">ContentView.swift (with .task)</span>
+          <a href="/open?lesson=2&file=ContentView.swift&mark=DOCS: Task Modifier" class="code-anchor">DOCS: Task Modifier</a>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <div class="code-content">
+          <pre><span class="line"><span class="kw">struct</span> <span class="type">ContentView</span>: <span class="type">View</span> {</span>
+<span class="line"></span>
+<span class="line">    <span class="cm">// MARK: - DOCS: StateObject</span></span>
+<span class="line">    <span class="kw">@StateObject private var</span> viewModel = <span class="type">WeatherViewModel</span>()</span>
+<span class="line"></span>
+<span class="line">    <span class="kw">var</span> body: <span class="kw">some</span> <span class="type">View</span> {</span>
+<span class="line">        <span class="type">ZStack</span> {</span>
+<span class="line">            <span class="cm">// ... gradient and UI ...</span></span>
+<span class="line">        }</span>
+<span class="line">        <span class="cm">// MARK: - DOCS: Task Modifier</span></span>
+<span class="line">        <span class="cm">// .task replaces .onAppear for async work</span></span>
+<span class="line">        <span class="cm">// KEY BENEFIT: Automatically CANCELS when view disappears</span></span>
+<span class="line">        .<span class="fn">task</span> {</span>
+<span class="line">            viewModel.<span class="fn">fetchWeather</span>()</span>
+<span class="line">        }</span>
+<span class="line">    }</span>
+<span class="line">}</span></pre>
+        </div>
+      </div>
+
+      <details class="callout callout-instructor">
+        <summary>
+          <svg class="callout-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M5 13.18v4L12 21l7-3.82v-4L12 17l-7-3.82zM12 3L1 9l11 6 9-4.91V17h2V9L12 3z"/></svg>
+          <span class="callout-title">Instructor Note</span>
+          <svg class="expand-icon" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
+        </summary>
+        <div class="callout-content">
+          <p><strong>Cancellation demo:</strong> Show that <code>.task</code> automatically cancels when the view disappears. This prevents wasted network calls and potential crashes from updating unmounted views.</p>
+          <p><strong>Advanced:</strong> You can also use <code>.task(id:)</code> to re-run the task when a value changes — great for search-as-you-type or refreshing when an ID changes.</p>
+
+          <div class="going-deeper">
+            <h5>🔭 Going Deeper</h5>
+            <ul>
+              <li><strong>TaskGroup</strong> — Run multiple child tasks with structured cancellation</li>
+              <li><strong>AsyncSequence</strong> — Process streams of values asynchronously (like Combine publishers)</li>
+              <li><strong>Task cancellation</strong> — Check <code>Task.isCancelled</code> for cooperative cancellation</li>
+              <li><strong>Detached tasks</strong> — Unstructured tasks that don't inherit context (use sparingly)</li>
+            </ul>
+          </div>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <!-- ===== STEP 4: Error Handling ===== -->
+  <section>
+    <div class="container">
+      <div class="step-header">
+        <span class="step-number">4</span>
+        <h2>Error Handling with try/catch</h2>
+        <button class="section-copy-btn">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+          Copy text
+        </button>
+      </div>
+
+      <p>Async/await uses Swift's native error handling — no more <code>Result</code> type gymnastics.</p>
+
+      <div class="comparison">
+        <div class="comparison-block before">
+          <div class="comparison-label">Before: Result Type</div>
+          <pre>service.fetchWeather(...) { result in
+    switch result {
+    case .success(let response):
+        // Handle success
+    case .failure(let error):
+        // Handle error
+    }
+}</pre>
+        </div>
+        <div class="comparison-block after">
+          <div class="comparison-label">After: try/catch</div>
+          <pre>do {
+    let response = try await service.fetchWeather(...)
+    // Handle success
+} catch {
+    // Handle error
+}</pre>
+        </div>
+      </div>
+
+      <div class="callout callout-student">
+        <div class="callout-header">
+          <svg class="callout-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+          <span class="callout-title">Error Flow</span>
+        </div>
+        <p>With <code>throws</code>, errors propagate up automatically. You don't need to pass them through callbacks. The <code>catch</code> block receives any error thrown in the <code>do</code> block — including errors from nested async calls.</p>
+      </div>
+
+      <details class="callout callout-instructor">
+        <summary>
+          <svg class="callout-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M5 13.18v4L12 21l7-3.82v-4L12 17l-7-3.82zM12 3L1 9l11 6 9-4.91V17h2V9L12 3z"/></svg>
+          <span class="callout-title">Instructor Note</span>
+          <svg class="expand-icon" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
+        </summary>
+        <div class="callout-content">
+          <p><strong>Comparison point:</strong> In completion handlers, forgetting to call the completion in an error case leads to silent failures. With async/await, the compiler ensures all paths either return or throw.</p>
+
+          <div class="going-deeper">
+            <h5>🔭 Going Deeper</h5>
+            <ul>
+              <li><strong>Typed throws</strong> — Swift 6 introduces typed throws for more precise error types</li>
+              <li><strong>try?</strong> — Convert throwing to optional when you don't care about the error</li>
+              <li><strong>Rethrowing</strong> — Functions that only throw if their closure parameter throws</li>
+            </ul>
+          </div>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <!-- ===== SUMMARY ===== -->
+  <section>
+    <div class="container">
+      <h2>What You Learned</h2>
+
+      <div style="display: grid; gap: 16px; margin-top: 24px;">
+        <div class="summary-card">
+          <strong>async/await</strong>
+          <p>Write asynchronous code that reads like synchronous code</p>
+        </div>
+        <div class="summary-card">
+          <strong>@MainActor</strong>
+          <p>Automatic main thread dispatch — no more DispatchQueue.main.async</p>
+        </div>
+        <div class="summary-card">
+          <strong>Task { }</strong>
+          <p>Bridge from synchronous to asynchronous contexts</p>
+        </div>
+        <div class="summary-card">
+          <strong>.task modifier</strong>
+          <p>SwiftUI's async-aware replacement for .onAppear</p>
+        </div>
+        <div class="summary-card">
+          <strong>try/catch</strong>
+          <p>Native Swift error handling instead of Result callbacks</p>
+        </div>
+      </div>
+
+      <details class="callout callout-instructor" style="margin-top: 32px;">
+        <summary>
+          <svg class="callout-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M5 13.18v4L12 21l7-3.82v-4L12 17l-7-3.82zM12 3L1 9l11 6 9-4.91V17h2V9L12 3z"/></svg>
+          <span class="callout-title">Instructor Note</span>
+          <svg class="expand-icon" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
+        </summary>
+        <div class="callout-content">
+          <p><strong>Wrap-up discussion prompts:</strong></p>
+          <ul>
+            <li>When would you still use completion handlers? (Legacy APIs, delegate patterns)</li>
+            <li>What other async operations could benefit from this pattern? (File I/O, database queries, image processing)</li>
+          </ul>
+          <p><strong>Extension activities:</strong></p>
+          <ul>
+            <li>Add a second API call and show how to run them in parallel with <code>async let</code></li>
+            <li>Implement pull-to-refresh using the async pattern</li>
+            <li>Add a loading timeout using <code>Task.sleep</code></li>
+          </ul>
+
+          <div class="going-deeper">
+            <h5>🔭 Going Deeper</h5>
+            <ul>
+              <li><strong>Swift concurrency roadmap</strong> — Data race safety, complete sendable checking</li>
+              <li><strong>Distributed actors</strong> — Actors that work across process/network boundaries</li>
+              <li><strong>Custom executors</strong> — Control where and how actor code executes</li>
+            </ul>
+          </div>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <!-- ===== LESSON NAVIGATION ===== -->
+  <section style="border-bottom: none; padding-bottom: 0;">
+    <div class="container">
+      <div class="lesson-nav">
+        <a href="../lesson-1-completion-handlers/tutorial.html" class="nav-btn secondary">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+          Previous: Completion Handlers
+        </a>
+        <div></div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="container">
+      <div class="footer-personal">
+        <div class="footer-header">Made for Scott & Micah</div>
+        <div class="footer-avatars">
+          <div class="footer-person">
+            <img src="https://dj1hlxw0wr920.cloudfront.net/userfiles/wyzfiles/be119b7b-43d7-4c82-a3a2-428d56f8936f.jpg" alt="Scott" class="footer-avatar">
+            <span class="footer-name">Scott</span>
+            <span class="footer-role">Instructor</span>
+          </div>
+          <div class="footer-person">
+            <img src="https://media.licdn.com/dms/image/v2/C4D03AQHDMKAKQTDQvQ/profile-displayphoto-shrink_800_800/profile-displayphoto-shrink_800_800/0/1566856633807?e=1771459200&v=beta&t=H2vMPcxbweYNaIgtOf7xZfIXYz-PNzg7-E1ZVN2faa8" alt="Micah" class="footer-avatar">
+            <span class="footer-name">Micah</span>
+            <span class="footer-role">Student</span>
+          </div>
+        </div>
+        <p class="footer-made-by">Tutorial prepared with <span>Claude</span></p>
+      </div>
+      <p>Double-click <code>WeatherApp.xcodeproj</code> to open in Xcode and see the async/await code in action.</p>
+    </div>
+  </footer>
+
+  <script src="../shared/tutorial.js"></script>
+</body>
+</html>

@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Making API Calls in Swift | Tutorial</title>
+  <link rel="stylesheet" href="../shared/styles.css">
+  <style>
+    /* Lesson 1 specific hero */
+    .hero {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%);
+      padding: 100px 0 80px;
+      text-align: center;
+      border-bottom: none;
+    }
+    .hero h1 { color: white; margin-bottom: 16px; }
+    .hero .subtitle { font-size: 24px; color: rgba(255,255,255,0.9); font-weight: 400; margin-bottom: 32px; }
+    .hero-badge {
+      display: inline-block;
+      background: rgba(255,255,255,0.2);
+      color: white;
+      padding: 8px 16px;
+      border-radius: 20px;
+      font-size: 14px;
+      font-weight: 500;
+      backdrop-filter: blur(10px);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Dark Mode Toggle -->
+  <button class="theme-toggle" aria-label="Toggle dark mode">
+    <span class="icon-sun">☀️</span>
+    <span class="icon-moon">🌙</span>
+  </button>
+
+  <!-- ===== BREADCRUMB ===== -->
+  <nav class="breadcrumb">
+    <div class="container">
+      <div class="breadcrumb-content">
+        <a href="../index.html">Lessons</a>
+        <span>/</span>
+        <span>1. Completion Handlers</span>
+      </div>
+    </div>
+  </nav>
+
+  <!-- ===== HERO ===== -->
+  <section class="hero">
+    <div class="container">
+      <span class="hero-badge">SwiftUI Tutorial</span>
+      <h1>Making API Calls in Swift</h1>
+      <p class="subtitle">Build a weather app from scratch</p>
+    </div>
+  </section>
+
+  <!-- ===== OVERVIEW ===== -->
+  <section>
+    <div class="container">
+      <h2>What You'll Learn</h2>
+      <p class="lead">This tutorial walks through making your first network request in Swift, from building the URL to displaying data in the UI.</p>
+
+      <ul class="learn-list">
+        <li><span class="check">✓</span><span><strong>URLSession basics</strong> — How to create and execute network requests</span></li>
+        <li><span class="check">✓</span><span><strong>Codable protocol</strong> — Parsing JSON into Swift types automatically</span></li>
+        <li><span class="check">✓</span><span><strong>Completion handlers</strong> — The callback pattern for async operations</span></li>
+        <li><span class="check">✓</span><span><strong>Main thread updates</strong> — Why UI changes need DispatchQueue.main</span></li>
+        <li><span class="check">✓</span><span><strong>MVVM pattern</strong> — Connecting your service to the view</span></li>
+      </ul>
+
+      <h3 style="margin-top: 40px;">Project Architecture</h3>
+      <p>Our app follows a simple layered architecture. Each layer has a single responsibility.</p>
+
+      <!-- Architecture Diagram (Animated) -->
+      <div class="diagram-container">
+        <svg width="400" height="420" viewBox="0 0 400 420">
+          <!-- View Layer -->
+          <g class="animate-flow">
+            <rect x="50" y="20" width="300" height="70" rx="12" fill="#E8F5E9" stroke="#4CAF50" stroke-width="2"/>
+            <text x="200" y="50" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="16" font-weight="600" fill="#2E7D32">ContentView</text>
+            <text x="200" y="72" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="12" fill="#388E3C">@StateObject observes changes</text>
+          </g>
+
+          <!-- Arrow 1 -->
+          <g class="animate-flow">
+            <path d="M200 90 L200 120" stroke="#9E9E9E" stroke-width="2" fill="none" class="animate-arrow"/>
+            <polygon points="200,130 195,120 205,120" fill="#9E9E9E"/>
+            <text x="250" y="112" font-family="-apple-system, sans-serif" font-size="11" fill="#757575">observes</text>
+          </g>
+
+          <!-- ViewModel Layer -->
+          <g class="animate-flow">
+            <rect x="50" y="130" width="300" height="70" rx="12" fill="#E3F2FD" stroke="#2196F3" stroke-width="2"/>
+            <text x="200" y="160" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="16" font-weight="600" fill="#1565C0">WeatherViewModel</text>
+            <text x="200" y="182" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="12" fill="#1976D2">@Published properties</text>
+          </g>
+
+          <!-- Arrow 2 -->
+          <g class="animate-flow">
+            <path d="M200 200 L200 230" stroke="#9E9E9E" stroke-width="2" fill="none"/>
+            <polygon points="200,240 195,230 205,230" fill="#9E9E9E"/>
+            <text x="250" y="222" font-family="-apple-system, sans-serif" font-size="11" fill="#757575">calls</text>
+          </g>
+
+          <!-- Service Layer -->
+          <g class="animate-flow">
+            <rect x="50" y="240" width="300" height="70" rx="12" fill="#FFF3E0" stroke="#FF9800" stroke-width="2"/>
+            <text x="200" y="270" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="16" font-weight="600" fill="#E65100">WeatherService</text>
+            <text x="200" y="292" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="12" fill="#F57C00">URLSession.dataTask</text>
+          </g>
+
+          <!-- Arrow 3 -->
+          <g class="animate-flow">
+            <path d="M200 310 L200 340" stroke="#9E9E9E" stroke-width="2" fill="none"/>
+            <polygon points="200,350 195,340 205,340" fill="#9E9E9E"/>
+            <text x="250" y="332" font-family="-apple-system, sans-serif" font-size="11" fill="#757575">fetches</text>
+          </g>
+
+          <!-- API Layer -->
+          <g class="animate-flow">
+            <rect x="50" y="350" width="300" height="50" rx="12" fill="#F3E5F5" stroke="#9C27B0" stroke-width="2"/>
+            <text x="200" y="382" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="16" font-weight="600" fill="#6A1B9A">Open-Meteo API</text>
+          </g>
+        </svg>
+        <p class="diagram-caption">Figure 1: The four layers of our weather app</p>
+      </div>
+
+      <!-- Xcode Navigation -->
+      <div class="xcode-nav">
+        <h4>⌨️ Xcode Navigation</h4>
+        <p style="color: rgba(255,255,255,0.7); margin-bottom: 16px; font-size: 14px;">
+          The code has <code style="background: rgba(255,255,255,0.15); color: #50FA7B;">DOCS:</code> markers you can jump to directly:
+        </p>
+        <ul>
+          <li>
+            <span>Open any file quickly</span>
+            <span><kbd>⌘⇧O</kbd> → type filename</span>
+          </li>
+          <li>
+            <span>Jump to code section</span>
+            <span><kbd>⌃6</kbd> → choose <span class="nav-target">DOCS: topic</span></span>
+          </li>
+          <li>
+            <span>Next/previous method</span>
+            <span><kbd>⌃⌘↓</kbd> / <kbd>⌃⌘↑</kbd></span>
+          </li>
+          <li>
+            <span>Find all anchors</span>
+            <span><kbd>⌘F</kbd> → search <span class="nav-target">DOCS:</span></span>
+          </li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== STEP 1: Understanding the API ===== -->
+  <section>
+    <div class="container">
+      <div class="step-header">
+        <span class="step-number">1</span>
+        <h2>Understanding the API</h2>
+        <button class="section-copy-btn">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+          Copy text
+        </button>
+      </div>
+
+      <p>We'll use the <strong>Open-Meteo API</strong> — it's free and requires no API key, perfect for learning. Here's the endpoint we'll call:</p>
+
+      <div class="code-block">
+        <div class="code-header">
+          <span class="code-filename">API Endpoint</span>
+        </div>
+        <div class="code-content">
+          <pre>https://api.open-meteo.com/v1/forecast?latitude=37.77&longitude=-122.42&current=temperature_2m,weather_code</pre>
+        </div>
+      </div>
+
+      <p>When you call this URL, the API returns JSON like this:</p>
+
+      <div class="json-block">
+        <pre>{
+  <span class="json-key">"current"</span>: {
+    <span class="json-key">"temperature_2m"</span>: <span class="json-number">18.5</span>,
+    <span class="json-key">"weather_code"</span>: <span class="json-number">1</span>
+  }
+}</pre>
+      </div>
+
+      <div class="callout callout-student">
+        <div class="callout-header">
+          <svg class="callout-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+          <span class="callout-title">Key Concept</span>
+        </div>
+        <p>APIs return data in <strong>JSON format</strong> (JavaScript Object Notation). Our job is to convert this JSON into Swift types we can use in our app.</p>
+      </div>
+
+      <details class="callout callout-instructor">
+        <summary>
+          <svg class="callout-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M5 13.18v4L12 21l7-3.82v-4L12 17l-7-3.82zM12 3L1 9l11 6 9-4.91V17h2V9L12 3z"/></svg>
+          <span class="callout-title">Instructor Note</span>
+          <svg class="expand-icon" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
+        </summary>
+        <div class="callout-content">
+          <p><strong>Discussion prompt:</strong> Ask the student to open this URL in their browser first. Seeing the raw JSON response helps demystify what an "API call" actually returns.</p>
+          <p><strong>Common question:</strong> "What do the query parameters mean?" — latitude/longitude are the location, and <code>current=temperature_2m,weather_code</code> tells the API which data fields we want.</p>
+
+          <div class="going-deeper">
+            <h5>🔭 Going Deeper</h5>
+            <ul>
+              <li><strong>REST vs GraphQL</strong> — This is a REST API; GraphQL lets clients specify exact data shape</li>
+              <li><strong>API Authentication</strong> — Production APIs often require API keys, OAuth, or JWT tokens</li>
+              <li><strong>Rate Limiting</strong> — Most APIs limit requests per minute/hour to prevent abuse</li>
+            </ul>
+          </div>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <!-- ===== STEP 2: Data Models ===== -->
+  <section>
+    <div class="container">
+      <div class="step-header">
+        <span class="step-number">2</span>
+        <h2>Data Models</h2>
+        <button class="section-copy-btn">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+          Copy text
+        </button>
+      </div>
+
+      <p>First, we create Swift structs that match the JSON structure. Swift's <code>Codable</code> protocol handles the conversion automatically.</p>
+
+      <div class="code-block">
+        <div class="code-header">
+          <span class="code-filename">WeatherModels.swift</span>
+          <a href="/open?lesson=1&file=WeatherModels.swift&mark=DOCS: Response Model" class="code-anchor">DOCS: Response Model</a>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <div class="code-content">
+          <pre><span class="line"><span class="kw">import</span> <span class="type">Foundation</span></span>
+<span class="line"></span>
+<span class="line"><span class="cm">// MARK: - DOCS: Response Model</span></span>
+<span class="line"><span class="cm">// These structs match the JSON structure from the API</span></span>
+<span class="line"></span>
+<span class="line"><span class="kw">struct</span> <span class="type">WeatherResponse</span>: <span class="type">Codable</span> {</span>
+<span class="line">    <span class="kw">let</span> current: <span class="type">CurrentWeather</span></span>
+<span class="line">}</span>
+<span class="line"></span>
+<span class="line"><span class="kw">struct</span> <span class="type">CurrentWeather</span>: <span class="type">Codable</span> {</span>
+<span class="line">    <span class="kw">let</span> temperature2m: <span class="type">Double</span></span>
+<span class="line">    <span class="kw">let</span> weatherCode: <span class="type">Int</span></span>
+<span class="line"></span>
+<span class="line">    <span class="cm">// Maps JSON keys (snake_case) to Swift properties (camelCase)</span></span>
+<span class="line">    <span class="kw">enum</span> <span class="type">CodingKeys</span>: <span class="type">String</span>, <span class="type">CodingKey</span> {</span>
+<span class="line">        <span class="kw">case</span> temperature2m = <span class="str">"temperature_2m"</span></span>
+<span class="line">        <span class="kw">case</span> weatherCode = <span class="str">"weather_code"</span></span>
+<span class="line">    }</span>
+<span class="line">}</span></pre>
+        </div>
+      </div>
+
+      <h4>How Codable Works</h4>
+      <p data-highlight="6-8,10-18">When a struct conforms to <code>Codable</code>, Swift can automatically convert between JSON and your Swift type. The property names must match the JSON keys — or you use <code>CodingKeys</code> to define the mapping.</p>
+
+      <div class="callout callout-student">
+        <div class="callout-header">
+          <svg class="callout-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+          <span class="callout-title">Why CodingKeys?</span>
+        </div>
+        <p>APIs often use <code>snake_case</code> (like <code>weather_code</code>), but Swift convention is <code>camelCase</code> (like <code>weatherCode</code>). The <code>CodingKeys</code> enum creates this mapping so our Swift code stays idiomatic.</p>
+      </div>
+
+      <details class="callout callout-instructor">
+        <summary>
+          <svg class="callout-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M5 13.18v4L12 21l7-3.82v-4L12 17l-7-3.82zM12 3L1 9l11 6 9-4.91V17h2V9L12 3z"/></svg>
+          <span class="callout-title">Instructor Note</span>
+          <svg class="expand-icon" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
+        </summary>
+        <div class="callout-content">
+          <p><strong>Teaching tip:</strong> Start by showing what happens if you DON'T use CodingKeys with mismatched names — the decoding fails. Then add CodingKeys to fix it. This makes the "why" concrete.</p>
+          <p><strong>Alternative:</strong> You can also set <code>decoder.keyDecodingStrategy = .convertFromSnakeCase</code> on JSONDecoder, but CodingKeys is more explicit and educational.</p>
+
+          <div class="going-deeper">
+            <h5>🔭 Going Deeper</h5>
+            <ul>
+              <li><strong>Custom Decodable</strong> — Override <code>init(from decoder:)</code> for complex transformations</li>
+              <li><strong>Nested containers</strong> — Handle deeply nested JSON without matching struct hierarchy</li>
+              <li><strong>Date decoding</strong> — Configure <code>dateDecodingStrategy</code> for various date formats</li>
+            </ul>
+          </div>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <!-- ===== STEP 3: The Service Layer ===== -->
+  <section>
+    <div class="container">
+      <div class="step-header">
+        <span class="step-number">3</span>
+        <h2>The Service Layer</h2>
+        <button class="section-copy-btn">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+          Copy text
+        </button>
+      </div>
+
+      <!-- Architecture Context -->
+      <div class="arch-context">
+        <span class="arch-context-label">You are here:</span>
+        <div class="arch-layers">
+          <span class="arch-layer view">View</span>
+          <span class="arch-arrow">→</span>
+          <span class="arch-layer viewmodel">ViewModel</span>
+          <span class="arch-arrow">→</span>
+          <span class="arch-layer service active">Service</span>
+          <span class="arch-arrow">→</span>
+          <span class="arch-layer api">API</span>
+        </div>
+      </div>
+
+      <p>The service is where the actual network request happens. This is the core of API calling.</p>
+
+      <div class="code-block">
+        <div class="code-header">
+          <span class="code-filename">WeatherService.swift</span>
+          <a href="/open?lesson=1&file=WeatherService.swift&mark=DOCS: Data Task" class="code-anchor">DOCS: Data Task</a>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <div class="code-content">
+          <pre><span class="line"><span class="kw">import</span> <span class="type">Foundation</span></span>
+<span class="line"></span>
+<span class="line"><span class="kw">class</span> <span class="type">WeatherService</span> {</span>
+<span class="line"></span>
+<span class="line">    <span class="cm">// MARK: - DOCS: Error Types</span></span>
+<span class="line">    <span class="kw">enum</span> <span class="type">WeatherError</span>: <span class="type">Error</span> {</span>
+<span class="line">        <span class="kw">case</span> invalidURL</span>
+<span class="line">        <span class="kw">case</span> networkError(<span class="type">Error</span>)</span>
+<span class="line">        <span class="kw">case</span> invalidResponse</span>
+<span class="line">        <span class="kw">case</span> decodingError(<span class="type">Error</span>)</span>
+<span class="line">    }</span>
+<span class="line"></span>
+<span class="line">    <span class="kw">func</span> <span class="fn">fetchWeather</span>(</span>
+<span class="line">        latitude: <span class="type">Double</span>,</span>
+<span class="line">        longitude: <span class="type">Double</span>,</span>
+<span class="line">        completion: <span class="kw">@escaping</span> (<span class="type">Result</span>&lt;<span class="type">WeatherResponse</span>, <span class="type">WeatherError</span>&gt;) -> <span class="type">Void</span></span>
+<span class="line">    ) {</span>
+<span class="line">        <span class="cm">// MARK: - DOCS: Build URL</span></span>
+<span class="line">        <span class="kw">let</span> urlString = <span class="str">"https://api.open-meteo.com/v1/forecast?latitude=</span>\(latitude)<span class="str">&longitude=</span>\(longitude)<span class="str">&current=temperature_2m,weather_code"</span></span>
+<span class="line"></span>
+<span class="line">        <span class="kw">guard let</span> url = <span class="type">URL</span>(string: urlString) <span class="kw">else</span> {</span>
+<span class="line">            completion(.failure(.invalidURL))</span>
+<span class="line">            <span class="kw">return</span></span>
+<span class="line">        }</span>
+<span class="line"></span>
+<span class="line">        <span class="cm">// MARK: - DOCS: Data Task</span></span>
+<span class="line">        <span class="kw">let</span> task = <span class="type">URLSession</span>.shared.<span class="fn">dataTask</span>(with: url) { data, response, error <span class="kw">in</span></span>
+<span class="line"></span>
+<span class="line">            <span class="cm">// MARK: - DOCS: Handle Errors</span></span>
+<span class="line">            <span class="kw">if let</span> error = error {</span>
+<span class="line">                completion(.failure(.networkError(error)))</span>
+<span class="line">                <span class="kw">return</span></span>
+<span class="line">            }</span>
+<span class="line"></span>
+<span class="line">            <span class="cm">// MARK: - DOCS: Validate Response</span></span>
+<span class="line">            <span class="kw">guard let</span> httpResponse = response <span class="kw">as?</span> <span class="type">HTTPURLResponse</span>,</span>
+<span class="line">                  httpResponse.statusCode == <span class="num">200</span>,</span>
+<span class="line">                  <span class="kw">let</span> data = data <span class="kw">else</span> {</span>
+<span class="line">                completion(.failure(.invalidResponse))</span>
+<span class="line">                <span class="kw">return</span></span>
+<span class="line">            }</span>
+<span class="line"></span>
+<span class="line">            <span class="cm">// MARK: - DOCS: Decode JSON</span></span>
+<span class="line">            <span class="kw">do</span> {</span>
+<span class="line">                <span class="kw">let</span> decoder = <span class="type">JSONDecoder</span>()</span>
+<span class="line">                <span class="kw">let</span> weatherResponse = <span class="kw">try</span> decoder.<span class="fn">decode</span>(<span class="type">WeatherResponse</span>.<span class="kw">self</span>, from: data)</span>
+<span class="line">                completion(.success(weatherResponse))</span>
+<span class="line">            } <span class="kw">catch</span> {</span>
+<span class="line">                completion(.failure(.decodingError(error)))</span>
+<span class="line">            }</span>
+<span class="line">        }</span>
+<span class="line"></span>
+<span class="line">        <span class="cm">// MARK: - DOCS: Start Request</span></span>
+<span class="line">        task.<span class="fn">resume</span>()</span>
+<span class="line">    }</span>
+<span class="line">}</span></pre>
+        </div>
+      </div>
+
+      <h4>The 6 Steps of an API Call</h4>
+      <ol>
+        <li><strong>Build the URL</strong> — Construct the endpoint with parameters</li>
+        <li><strong>Create a data task</strong> — Use <code>URLSession.shared.dataTask(with:)</code></li>
+        <li><strong>Handle network errors</strong> — Check if the request failed</li>
+        <li><strong>Validate the response</strong> — Ensure we got a 200 status code and data</li>
+        <li><strong>Decode the JSON</strong> — Convert to our Swift model</li>
+        <li><strong>Start the request</strong> — Call <code>task.resume()</code></li>
+      </ol>
+
+      <!-- Sequence Diagram (Animated) -->
+      <div class="diagram-container">
+        <svg width="600" height="360" viewBox="0 0 600 360">
+          <!-- Participants -->
+          <g class="animate-flow">
+            <rect x="50" y="10" width="80" height="35" rx="6" fill="#E8F5E9" stroke="#4CAF50" stroke-width="2"/>
+            <text x="90" y="33" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="13" font-weight="600" fill="#2E7D32">View</text>
+          </g>
+
+          <g class="animate-flow">
+            <rect x="180" y="10" width="100" height="35" rx="6" fill="#E3F2FD" stroke="#2196F3" stroke-width="2"/>
+            <text x="230" y="33" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="13" font-weight="600" fill="#1565C0">ViewModel</text>
+          </g>
+
+          <g class="animate-flow">
+            <rect x="330" y="10" width="80" height="35" rx="6" fill="#FFF3E0" stroke="#FF9800" stroke-width="2"/>
+            <text x="370" y="33" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="13" font-weight="600" fill="#E65100">Service</text>
+          </g>
+
+          <g class="animate-flow">
+            <rect x="470" y="10" width="80" height="35" rx="6" fill="#F3E5F5" stroke="#9C27B0" stroke-width="2"/>
+            <text x="510" y="33" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="13" font-weight="600" fill="#6A1B9A">API</text>
+          </g>
+
+          <!-- Lifelines -->
+          <line x1="90" y1="45" x2="90" y2="340" stroke="#ccc" stroke-width="1" stroke-dasharray="4"/>
+          <line x1="230" y1="45" x2="230" y2="340" stroke="#ccc" stroke-width="1" stroke-dasharray="4"/>
+          <line x1="370" y1="45" x2="370" y2="340" stroke="#ccc" stroke-width="1" stroke-dasharray="4"/>
+          <line x1="510" y1="45" x2="510" y2="340" stroke="#ccc" stroke-width="1" stroke-dasharray="4"/>
+
+          <!-- Messages -->
+          <g class="animate-flow">
+            <line x1="90" y1="80" x2="220" y2="80" stroke="#4CAF50" stroke-width="2"/>
+            <polygon points="220,80 210,75 210,85" fill="#4CAF50"/>
+            <text x="155" y="70" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="11" fill="#333">onAppear</text>
+          </g>
+
+          <g class="animate-flow">
+            <line x1="230" y1="110" x2="360" y2="110" stroke="#2196F3" stroke-width="2"/>
+            <polygon points="360,110 350,105 350,115" fill="#2196F3"/>
+            <text x="295" y="100" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="11" fill="#333">fetchWeather()</text>
+          </g>
+
+          <g class="animate-flow">
+            <line x1="370" y1="140" x2="500" y2="140" stroke="#FF9800" stroke-width="2"/>
+            <polygon points="500,140 490,135 490,145" fill="#FF9800"/>
+            <text x="435" y="130" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="11" fill="#333">HTTP GET</text>
+          </g>
+
+          <g class="animate-flow">
+            <rect x="355" y="155" width="30" height="50" fill="#FFF3E0" stroke="#FF9800" stroke-width="1"/>
+            <text x="370" y="183" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="10" fill="#F57C00">wait</text>
+          </g>
+
+          <g class="animate-flow">
+            <line x1="500" y1="220" x2="380" y2="220" stroke="#9C27B0" stroke-width="2" stroke-dasharray="5"/>
+            <polygon points="380,220 390,215 390,225" fill="#9C27B0"/>
+            <text x="440" y="210" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="11" fill="#333">JSON</text>
+          </g>
+
+          <g class="animate-flow">
+            <line x1="360" y1="260" x2="240" y2="260" stroke="#FF9800" stroke-width="2" stroke-dasharray="5"/>
+            <polygon points="240,260 250,255 250,265" fill="#FF9800"/>
+            <text x="300" y="250" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="11" fill="#333">completion()</text>
+          </g>
+
+          <g class="animate-flow">
+            <rect x="150" y="275" width="160" height="25" rx="4" fill="#FFECB3" stroke="#FFA000" stroke-width="1"/>
+            <text x="230" y="292" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="10" fill="#E65100">DispatchQueue.main.async</text>
+          </g>
+
+          <g class="animate-flow">
+            <line x1="220" y1="320" x2="100" y2="320" stroke="#2196F3" stroke-width="2" stroke-dasharray="5"/>
+            <polygon points="100,320 110,315 110,325" fill="#2196F3"/>
+            <text x="160" y="337" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="11" fill="#333">@Published update</text>
+          </g>
+        </svg>
+        <p class="diagram-caption">Figure 2: Sequence diagram showing the async request/response flow</p>
+      </div>
+
+      <div class="callout callout-student">
+        <div class="callout-header">
+          <svg class="callout-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+          <span class="callout-title">What is @escaping?</span>
+        </div>
+        <p>The <code>@escaping</code> keyword tells Swift that this closure will be called <em>later</em>, after the function returns. Network requests are async — the completion handler runs when the server responds, not immediately.</p>
+      </div>
+
+      <details class="callout callout-instructor">
+        <summary>
+          <svg class="callout-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M5 13.18v4L12 21l7-3.82v-4L12 17l-7-3.82zM12 3L1 9l11 6 9-4.91V17h2V9L12 3z"/></svg>
+          <span class="callout-title">Instructor Note</span>
+          <svg class="expand-icon" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
+        </summary>
+        <div class="callout-content">
+          <p><strong>Common confusion:</strong> Students often forget <code>task.resume()</code>. Without it, the request never starts! A good debugging exercise is to comment it out and see what happens.</p>
+          <p><strong>Deep dive opportunity:</strong> The completion handler runs on a <em>background thread</em>. This is critical for Step 4. You might add a print statement showing which thread you're on: <code>print(Thread.isMainThread)</code></p>
+
+          <div class="going-deeper">
+            <h5>🔭 Going Deeper</h5>
+            <ul>
+              <li><strong>URLSession configuration</strong> — Custom timeouts, caching policies, cookie handling</li>
+              <li><strong>Request customization</strong> — HTTP methods (POST, PUT, DELETE), headers, body data</li>
+              <li><strong>Background sessions</strong> — Downloads that continue when app is suspended</li>
+              <li><strong>Certificate pinning</strong> — Extra security for sensitive API calls</li>
+            </ul>
+          </div>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <!-- ===== STEP 4: The ViewModel ===== -->
+  <section>
+    <div class="container">
+      <div class="step-header">
+        <span class="step-number">4</span>
+        <h2>The ViewModel</h2>
+        <button class="section-copy-btn">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+          Copy text
+        </button>
+      </div>
+
+      <!-- Architecture Context -->
+      <div class="arch-context">
+        <span class="arch-context-label">You are here:</span>
+        <div class="arch-layers">
+          <span class="arch-layer view">View</span>
+          <span class="arch-arrow">→</span>
+          <span class="arch-layer viewmodel active">ViewModel</span>
+          <span class="arch-arrow">→</span>
+          <span class="arch-layer service">Service</span>
+          <span class="arch-arrow">→</span>
+          <span class="arch-layer api">API</span>
+        </div>
+      </div>
+
+      <p>The ViewModel connects our service to the UI. It uses <code>@Published</code> properties that SwiftUI observes for changes.</p>
+
+      <div class="code-block">
+        <div class="code-header">
+          <span class="code-filename">WeatherViewModel.swift</span>
+          <a href="/open?lesson=1&file=WeatherViewModel.swift&mark=DOCS: Main Thread" class="code-anchor">DOCS: Main Thread</a>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <div class="code-content">
+          <pre><span class="line"><span class="kw">import</span> <span class="type">Foundation</span></span>
+<span class="line"></span>
+<span class="line"><span class="kw">class</span> <span class="type">WeatherViewModel</span>: <span class="type">ObservableObject</span> {</span>
+<span class="line"></span>
+<span class="line">    <span class="cm">// MARK: - DOCS: Published Props</span></span>
+<span class="line">    <span class="kw">@Published var</span> temperature: <span class="type">Double</span>?</span>
+<span class="line">    <span class="kw">@Published var</span> condition: <span class="type">WeatherCondition</span>?</span>
+<span class="line">    <span class="kw">@Published var</span> isLoading = <span class="kw">false</span></span>
+<span class="line">    <span class="kw">@Published var</span> errorMessage: <span class="type">String</span>?</span>
+<span class="line"></span>
+<span class="line">    <span class="kw">private let</span> service = <span class="type">WeatherService</span>()</span>
+<span class="line"></span>
+<span class="line">    <span class="kw">func</span> <span class="fn">fetchWeather</span>() {</span>
+<span class="line">        <span class="kw">let</span> latitude = <span class="num">37.7749</span></span>
+<span class="line">        <span class="kw">let</span> longitude = <span class="num">-122.4194</span></span>
+<span class="line"></span>
+<span class="line">        isLoading = <span class="kw">true</span></span>
+<span class="line">        errorMessage = <span class="kw">nil</span></span>
+<span class="line"></span>
+<span class="line">        service.<span class="fn">fetchWeather</span>(latitude: latitude, longitude: longitude) { [<span class="kw">weak self</span>] result <span class="kw">in</span></span>
+<span class="line"></span>
+<span class="line">            <span class="cm">// MARK: - DOCS: Main Thread</span></span>
+<span class="line">            <span class="type">DispatchQueue</span>.main.<span class="fn">async</span> {</span>
+<span class="line">                <span class="kw">self</span>?.isLoading = <span class="kw">false</span></span>
+<span class="line"></span>
+<span class="line">                <span class="kw">switch</span> result {</span>
+<span class="line">                <span class="kw">case</span> .success(<span class="kw">let</span> response):</span>
+<span class="line">                    <span class="kw">self</span>?.temperature = response.current.temperature2m</span>
+<span class="line">                    <span class="kw">self</span>?.condition = <span class="type">WeatherCondition</span>(code: response.current.weatherCode)</span>
+<span class="line"></span>
+<span class="line">                <span class="kw">case</span> .failure(<span class="kw">let</span> error):</span>
+<span class="line">                    <span class="kw">self</span>?.errorMessage = <span class="str">"Failed to load weather"</span></span>
+<span class="line">                }</span>
+<span class="line">            }</span>
+<span class="line">        }</span>
+<span class="line">    }</span>
+<span class="line">}</span></pre>
+        </div>
+      </div>
+
+      <!-- Data Flow Diagram -->
+      <div class="diagram-container">
+        <svg width="700" height="120" viewBox="0 0 700 120">
+          <g class="animate-flow">
+            <rect x="10" y="35" width="90" height="50" rx="8" fill="#F3E5F5" stroke="#9C27B0" stroke-width="2"/>
+            <text x="55" y="65" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="13" font-weight="600" fill="#6A1B9A">JSON</text>
+          </g>
+
+          <g class="animate-flow">
+            <line x1="100" y1="60" x2="140" y2="60" stroke="#9E9E9E" stroke-width="2"/>
+            <polygon points="145,60 135,55 135,65" fill="#9E9E9E"/>
+            <text x="123" y="50" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="10" fill="#757575">decode</text>
+          </g>
+
+          <g class="animate-flow">
+            <rect x="150" y="35" width="110" height="50" rx="8" fill="#FFF3E0" stroke="#FF9800" stroke-width="2"/>
+            <text x="205" y="58" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="12" font-weight="600" fill="#E65100">Weather</text>
+            <text x="205" y="73" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="12" font-weight="600" fill="#E65100">Response</text>
+          </g>
+
+          <g class="animate-flow">
+            <line x1="260" y1="60" x2="300" y2="60" stroke="#9E9E9E" stroke-width="2"/>
+            <polygon points="305,60 295,55 295,65" fill="#9E9E9E"/>
+            <text x="283" y="50" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="10" fill="#757575">extract</text>
+          </g>
+
+          <g class="animate-flow">
+            <rect x="310" y="25" width="140" height="70" rx="8" fill="#E3F2FD" stroke="#2196F3" stroke-width="2"/>
+            <text x="380" y="50" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="12" font-weight="600" fill="#1565C0">ViewModel</text>
+            <text x="380" y="68" text-anchor="middle" font-family="monospace" font-size="10" fill="#1976D2">@Published temp</text>
+            <text x="380" y="82" text-anchor="middle" font-family="monospace" font-size="10" fill="#1976D2">@Published condition</text>
+          </g>
+
+          <g class="animate-flow">
+            <line x1="450" y1="60" x2="510" y2="60" stroke="#FFA000" stroke-width="2"/>
+            <polygon points="515,60 505,55 505,65" fill="#FFA000"/>
+            <rect x="455" y="35" width="50" height="18" rx="3" fill="#FFECB3"/>
+            <text x="480" y="47" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="8" fill="#E65100">main</text>
+          </g>
+
+          <g class="animate-flow">
+            <rect x="520" y="35" width="90" height="50" rx="8" fill="#E8F5E9" stroke="#4CAF50" stroke-width="2"/>
+            <text x="565" y="58" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="12" font-weight="600" fill="#2E7D32">View</text>
+            <text x="565" y="73" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="10" fill="#388E3C">UI updates</text>
+          </g>
+
+          <g class="animate-flow">
+            <line x1="610" y1="60" x2="650" y2="60" stroke="#9E9E9E" stroke-width="2"/>
+            <polygon points="655,60 645,55 645,65" fill="#9E9E9E"/>
+            <text x="680" y="65" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="24">☀️</text>
+          </g>
+        </svg>
+        <p class="diagram-caption">Figure 3: Data flow from JSON to rendered UI</p>
+      </div>
+
+      <div class="callout callout-student" data-highlight="23-34">
+        <div class="callout-header">
+          <svg class="callout-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+          <span class="callout-title">Why Main Thread?</span>
+        </div>
+        <p>UIKit and SwiftUI can only update the UI from the main thread. Network callbacks run on background threads. If you update <code>@Published</code> properties from a background thread, your app may crash or behave unpredictably. <code>DispatchQueue.main.async</code> ensures our code runs on the main thread.</p>
+      </div>
+
+      <details class="callout callout-instructor">
+        <summary>
+          <svg class="callout-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M5 13.18v4L12 21l7-3.82v-4L12 17l-7-3.82zM12 3L1 9l11 6 9-4.91V17h2V9L12 3z"/></svg>
+          <span class="callout-title">Instructor Note</span>
+          <svg class="expand-icon" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
+        </summary>
+        <div class="callout-content">
+          <p><strong>Demo idea:</strong> Remove the <code>DispatchQueue.main.async</code> wrapper and run the app. Xcode will show a purple runtime warning: "Publishing changes from background threads is not allowed". This makes the concept concrete.</p>
+          <p><strong>Looking ahead:</strong> When you introduce async/await, the <code>@MainActor</code> attribute eliminates this manual dispatch entirely. This is a major quality-of-life improvement that students will appreciate after experiencing the completion handler version.</p>
+          <p><strong>Explain [weak self]:</strong> This prevents a retain cycle. The closure could outlive the view, and we don't want to keep the ViewModel alive artificially.</p>
+
+          <div class="going-deeper">
+            <h5>🔭 Going Deeper</h5>
+            <ul>
+              <li><strong>Combine framework</strong> — Declarative alternative using Publishers and Subscribers</li>
+              <li><strong>Dependency injection</strong> — Pass the service as a parameter for testability</li>
+              <li><strong>State machines</strong> — Model loading/success/error as an enum for cleaner state handling</li>
+            </ul>
+          </div>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <!-- ===== STEP 5: The View ===== -->
+  <section>
+    <div class="container">
+      <div class="step-header">
+        <span class="step-number">5</span>
+        <h2>The View</h2>
+        <button class="section-copy-btn">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+          Copy text
+        </button>
+      </div>
+
+      <!-- Architecture Context -->
+      <div class="arch-context">
+        <span class="arch-context-label">You are here:</span>
+        <div class="arch-layers">
+          <span class="arch-layer view active">View</span>
+          <span class="arch-arrow">→</span>
+          <span class="arch-layer viewmodel">ViewModel</span>
+          <span class="arch-arrow">→</span>
+          <span class="arch-layer service">Service</span>
+          <span class="arch-arrow">→</span>
+          <span class="arch-layer api">API</span>
+        </div>
+      </div>
+
+      <p>Finally, our SwiftUI view observes the ViewModel and updates automatically when data changes.</p>
+
+      <div class="code-block">
+        <div class="code-header">
+          <span class="code-filename">ContentView.swift</span>
+          <a href="/open?lesson=1&file=ContentView.swift&mark=DOCS: StateObject" class="code-anchor">DOCS: StateObject</a>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <div class="code-content">
+          <pre><span class="line"><span class="kw">import</span> <span class="type">SwiftUI</span></span>
+<span class="line"></span>
+<span class="line"><span class="kw">struct</span> <span class="type">ContentView</span>: <span class="type">View</span> {</span>
+<span class="line"></span>
+<span class="line">    <span class="cm">// MARK: - DOCS: StateObject</span></span>
+<span class="line">    <span class="kw">@StateObject private var</span> viewModel = <span class="type">WeatherViewModel</span>()</span>
+<span class="line"></span>
+<span class="line">    <span class="kw">var</span> body: <span class="kw">some</span> <span class="type">View</span> {</span>
+<span class="line">        <span class="type">ZStack</span> {</span>
+<span class="line">            <span class="cm">// Background gradient</span></span>
+<span class="line">            <span class="type">LinearGradient</span>(</span>
+<span class="line">                colors: [.blue, .cyan, .mint],</span>
+<span class="line">                startPoint: .topLeading,</span>
+<span class="line">                endPoint: .bottomTrailing</span>
+<span class="line">            )</span>
+<span class="line">            .<span class="fn">ignoresSafeArea</span>()</span>
+<span class="line"></span>
+<span class="line">            <span class="type">VStack</span>(spacing: <span class="num">20</span>) {</span>
+<span class="line">                <span class="type">Text</span>(<span class="str">"San Francisco"</span>)</span>
+<span class="line">                    .<span class="fn">font</span>(.title)</span>
+<span class="line">                    .<span class="fn">foregroundStyle</span>(.white)</span>
+<span class="line"></span>
+<span class="line">                <span class="cm">// MARK: - DOCS: Weather Card</span></span>
+<span class="line">                weatherCard</span>
+<span class="line"></span>
+<span class="line">                <span class="type">Button</span>(<span class="str">"Refresh"</span>) {</span>
+<span class="line">                    viewModel.<span class="fn">fetchWeather</span>()</span>
+<span class="line">                }</span>
+<span class="line">            }</span>
+<span class="line">        }</span>
+<span class="line">        <span class="cm">// MARK: - DOCS: OnAppear</span></span>
+<span class="line">        .<span class="fn">onAppear</span> {</span>
+<span class="line">            viewModel.<span class="fn">fetchWeather</span>()</span>
+<span class="line">        }</span>
+<span class="line">    }</span>
+<span class="line"></span>
+<span class="line">    <span class="kw">@ViewBuilder</span></span>
+<span class="line">    <span class="kw">private var</span> weatherCard: <span class="kw">some</span> <span class="type">View</span> {</span>
+<span class="line">        <span class="type">VStack</span> {</span>
+<span class="line">            <span class="kw">if</span> viewModel.isLoading {</span>
+<span class="line">                <span class="type">ProgressView</span>()</span>
+<span class="line">            } <span class="kw">else if let</span> temp = viewModel.temperature {</span>
+<span class="line">                <span class="type">Text</span>(<span class="str">"</span>\(<span class="type">Int</span>(temp))<span class="str">°C"</span>)</span>
+<span class="line">                    .<span class="fn">font</span>(.<span class="fn">system</span>(size: <span class="num">50</span>, weight: .thin))</span>
+<span class="line">            }</span>
+<span class="line">        }</span>
+<span class="line">        .<span class="fn">padding</span>()</span>
+<span class="line">        .<span class="fn">background</span>(.ultraThinMaterial)</span>
+<span class="line">        .<span class="fn">clipShape</span>(<span class="type">RoundedRectangle</span>(cornerRadius: <span class="num">20</span>))</span>
+<span class="line">    }</span>
+<span class="line">}</span></pre>
+        </div>
+      </div>
+
+      <h4>Key Connections</h4>
+      <ul>
+        <li><code>@StateObject</code> creates and owns the ViewModel instance</li>
+        <li><code>.onAppear</code> triggers the initial fetch when the view loads</li>
+        <li>The view body automatically re-renders when <code>@Published</code> properties change</li>
+      </ul>
+
+      <div class="callout callout-student">
+        <div class="callout-header">
+          <svg class="callout-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+          <span class="callout-title">@StateObject vs @ObservedObject</span>
+        </div>
+        <p>Use <code>@StateObject</code> when the view <em>creates</em> the object. Use <code>@ObservedObject</code> when the object is <em>passed in</em> from a parent. StateObject keeps the instance alive across view re-renders.</p>
+      </div>
+
+      <details class="callout callout-instructor">
+        <summary>
+          <svg class="callout-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M5 13.18v4L12 21l7-3.82v-4L12 17l-7-3.82zM12 3L1 9l11 6 9-4.91V17h2V9L12 3z"/></svg>
+          <span class="callout-title">Instructor Note</span>
+          <svg class="expand-icon" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
+        </summary>
+        <div class="callout-content">
+          <p><strong>Common mistake:</strong> Using <code>@ObservedObject</code> when they mean <code>@StateObject</code>. With ObservedObject, the ViewModel gets recreated every time the view's parent re-renders, losing state.</p>
+          <p><strong>Extension activity:</strong> Have the student add error state handling to the UI, or implement a "pull to refresh" gesture.</p>
+
+          <div class="going-deeper">
+            <h5>🔭 Going Deeper</h5>
+            <ul>
+              <li><strong>Environment objects</strong> — Share state across the view hierarchy without passing explicitly</li>
+              <li><strong>View lifecycle</strong> — <code>.onAppear</code>, <code>.onDisappear</code>, <code>.task</code> (covered in Lesson 2)</li>
+              <li><strong>Navigation patterns</strong> — Coordinator pattern for complex navigation flows</li>
+            </ul>
+          </div>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <!-- ===== WHAT'S NEXT ===== -->
+  <section>
+    <div class="container">
+      <h2>What's Next: Async/Await</h2>
+      <p>You've now built a working app using the completion handler pattern. In Swift 5.5+, there's a cleaner way: <strong>async/await</strong>.</p>
+
+      <div class="next-card">
+        <h3>The Transformation</h3>
+        <p>Here's how the service method changes when you adopt async/await:</p>
+
+        <div class="comparison">
+          <div class="comparison-block before">
+            <div class="comparison-label">Before: Completion Handler</div>
+            <pre>func fetchWeather(
+    completion: @escaping (Result&lt;...&gt;) -> Void
+) {
+    let task = URLSession.shared.dataTask(with: url) {
+        data, response, error in
+        // Handle on background thread
+        DispatchQueue.main.async {
+            completion(.success(data))
+        }
+    }
+    task.resume()
+}</pre>
+          </div>
+          <div class="comparison-block after">
+            <div class="comparison-label">After: Async/Await</div>
+            <pre>func fetchWeather() async throws -> WeatherResponse {
+    let (data, _) = try await URLSession.shared.data(from: url)
+    return try JSONDecoder().decode(WeatherResponse.self, from: data)
+}
+
+// That's it. No callbacks, no manual dispatch.</pre>
+          </div>
+        </div>
+      </div>
+
+      <p style="margin-top: 24px;">The async/await version is shorter, easier to read, and handles threading automatically. Now that you understand the underlying mechanics, you're ready to learn the modern approach.</p>
+
+      <details class="callout callout-instructor">
+        <summary>
+          <svg class="callout-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M5 13.18v4L12 21l7-3.82v-4L12 17l-7-3.82zM12 3L1 9l11 6 9-4.91V17h2V9L12 3z"/></svg>
+          <span class="callout-title">Instructor Note</span>
+          <svg class="expand-icon" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
+        </summary>
+        <div class="callout-content">
+          <p><strong>Next session roadmap:</strong></p>
+          <ol>
+            <li>Convert <code>WeatherService.fetchWeather</code> to <code>async throws</code></li>
+            <li>Add <code>@MainActor</code> to the ViewModel class</li>
+            <li>Use <code>Task { }</code> in the view to call async methods</li>
+            <li>Discuss structured concurrency and cancellation</li>
+          </ol>
+          <p>The student will immediately see how much cleaner the code becomes — the "aha moment" is powerful.</p>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <!-- ===== LESSON NAVIGATION ===== -->
+  <section style="border-bottom: none; padding-bottom: 0;">
+    <div class="container">
+      <div class="lesson-nav">
+        <div></div>
+        <a href="../lesson-2-async-await/tutorial.html" class="nav-btn">
+          Next: Async/Await
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z"/></svg>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="container">
+      <div class="footer-personal">
+        <div class="footer-header">Made for Scott & Micah</div>
+        <div class="footer-avatars">
+          <div class="footer-person">
+            <img src="https://dj1hlxw0wr920.cloudfront.net/userfiles/wyzfiles/be119b7b-43d7-4c82-a3a2-428d56f8936f.jpg" alt="Scott" class="footer-avatar">
+            <span class="footer-name">Scott</span>
+            <span class="footer-role">Instructor</span>
+          </div>
+          <div class="footer-person">
+            <img src="https://media.licdn.com/dms/image/v2/C4D03AQHDMKAKQTDQvQ/profile-displayphoto-shrink_800_800/profile-displayphoto-shrink_800_800/0/1566856633807?e=1771459200&v=beta&t=H2vMPcxbweYNaIgtOf7xZfIXYz-PNzg7-E1ZVN2faa8" alt="Micah" class="footer-avatar">
+            <span class="footer-name">Micah</span>
+            <span class="footer-role">Student</span>
+          </div>
+        </div>
+        <p class="footer-made-by">Tutorial prepared with <span>Claude</span></p>
+      </div>
+      <p>Double-click <code>WeatherApp.xcodeproj</code> to open in Xcode.</p>
+    </div>
+  </footer>
+
+  <script src="../shared/tutorial.js"></script>
+</body>
+</html>

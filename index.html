@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>API Calls in Swift | Tutorial Series</title>
+  <link rel="stylesheet" href="shared/styles.css">
+</head>
+<body>
+
+  <!-- Dark Mode Toggle -->
+  <button class="theme-toggle" aria-label="Toggle dark mode">
+    <span class="icon-sun">☀️</span>
+    <span class="icon-moon">🌙</span>
+  </button>
+
+  <header class="hero-index">
+    <div class="container">
+      <div class="hero-icon">📡</div>
+      <h1>API Calls in Swift</h1>
+      <p>Learn networking fundamentals by building a weather app from scratch</p>
+    </div>
+  </header>
+
+  <main class="lessons">
+    <div class="container">
+      <div class="lessons-grid">
+
+        <!-- Lesson 1 -->
+        <a href="lesson-1-completion-handlers/tutorial.html" class="lesson-card">
+          <div class="lesson-header">
+            <span class="lesson-number-badge">Lesson 1</span>
+            <h2 class="lesson-title">Completion Handlers</h2>
+          </div>
+          <div class="lesson-body">
+            <p class="lesson-description">Learn the fundamentals of networking with URLSession and the classic callback pattern.</p>
+            <ul class="lesson-topics">
+              <li>
+                <svg class="icon" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+                URLSession.dataTask basics
+              </li>
+              <li>
+                <svg class="icon" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+                JSON parsing with Codable
+              </li>
+              <li>
+                <svg class="icon" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+                Completion handler pattern
+              </li>
+              <li>
+                <svg class="icon" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+                DispatchQueue.main.async
+              </li>
+            </ul>
+            <div class="lesson-cta">
+              <span>Start Lesson</span>
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z"/></svg>
+            </div>
+          </div>
+        </a>
+
+        <!-- Lesson 2 -->
+        <a href="lesson-2-async-await/tutorial.html" class="lesson-card">
+          <div class="lesson-header">
+            <span class="lesson-number-badge">Lesson 2</span>
+            <h2 class="lesson-title">Async/Await</h2>
+          </div>
+          <div class="lesson-body">
+            <p class="lesson-description">Modernize your code with Swift's structured concurrency for cleaner async operations.</p>
+            <ul class="lesson-topics">
+              <li>
+                <svg class="icon" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+                async/await syntax
+              </li>
+              <li>
+                <svg class="icon" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+                @MainActor for UI safety
+              </li>
+              <li>
+                <svg class="icon" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+                Task { } and .task modifier
+              </li>
+              <li>
+                <svg class="icon" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+                try/catch error handling
+              </li>
+            </ul>
+            <div class="lesson-cta">
+              <span>Start Lesson</span>
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z"/></svg>
+            </div>
+          </div>
+        </a>
+
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <div class="container">
+      <div class="footer-personal">
+        <div class="footer-header">Made for Scott & Micah</div>
+        <div class="footer-avatars">
+          <div class="footer-person">
+            <img src="https://dj1hlxw0wr920.cloudfront.net/userfiles/wyzfiles/be119b7b-43d7-4c82-a3a2-428d56f8936f.jpg" alt="Scott" class="footer-avatar">
+            <span class="footer-name">Scott</span>
+            <span class="footer-role">Instructor</span>
+          </div>
+          <div class="footer-person">
+            <img src="https://media.licdn.com/dms/image/v2/C4D03AQHDMKAKQTDQvQ/profile-displayphoto-shrink_800_800/profile-displayphoto-shrink_800_800/0/1566856633807?e=1771459200&v=beta&t=H2vMPcxbweYNaIgtOf7xZfIXYz-PNzg7-E1ZVN2faa8" alt="Micah" class="footer-avatar">
+            <span class="footer-name">Micah</span>
+            <span class="footer-role">Student</span>
+          </div>
+        </div>
+        <p class="footer-made-by">Tutorial prepared with <span>Claude</span></p>
+      </div>
+      <p>Each lesson includes a complete Xcode project. Double-click the <code>.xcodeproj</code> file to open.</p>
+    </div>
+  </footer>
+
+  <script src="shared/tutorial.js"></script>
+</body>
+</html>
